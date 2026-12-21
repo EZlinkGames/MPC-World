@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MPC World: Rescue the Maastrichtse Penguin Club</title>
+<style>
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 30% 0%,#fff,#d7ebf7 55%,#bcd6ea);font-family:"Trebuchet MS","Segoe UI",sans-serif;color:#24304a;display:flex;flex-direction:column;align-items:center;padding:12px 8px 60px;box-sizing:border-box}
+#wrap{width:min(98vw,calc((100vh - 110px)*960/512),1200px);aspect-ratio:960/512;border-radius:16px;overflow:hidden;box-shadow:0 14px 40px rgba(36,48,74,.28),0 0 0 6px #fff}
+canvas{width:100%;height:100%;display:block}
+.keys{margin-top:12px;font-size:13px;text-align:center;line-height:1.7;max-width:900px}
+kbd{background:#fff;border-radius:5px;padding:1px 6px;box-shadow:0 1px 0 #99a}
+#pads{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px;max-width:1100px}
+.padbtn{font:bold 13px "Trebuchet MS","Segoe UI",sans-serif;padding:9px 14px;border-radius:12px;border:3px solid var(--pc);background:#fff;color:#24304a;cursor:pointer;box-shadow:0 3px 0 rgba(36,48,74,.2)}
+.padbtn:hover{transform:translateY(-1px)}
+.padbtn[data-st=on]{background:var(--pc);color:#fff}
+.padbtn[data-st=wait]{animation:blink 1s infinite}
+.padbtn[data-st=locked]{opacity:.5}
+#savebox{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin-top:10px;max-width:1100px}
+#savebox button{font:bold 13px "Trebuchet MS","Segoe UI",sans-serif;padding:9px 14px;border-radius:12px;border:3px solid #24304a;background:#fff;color:#24304a;cursor:pointer;box-shadow:0 3px 0 rgba(36,48,74,.2)}
+#savebox input{width:min(420px,80vw);font:13px Consolas,monospace;padding:9px 10px;border-radius:10px;border:2px solid #9aa3ad}
+#codemsg{width:100%;text-align:center;font:bold 13px "Trebuchet MS",sans-serif;min-height:16px}
+@keyframes blink{50%{background:var(--pc);color:#fff}}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="cv" width="960" height="512"></canvas></div>
+<div id="pads"></div>
+<div class="keys">
+<kbd>←</kbd><kbd>→</kbd>/<kbd>A</kbd><kbd>D</kbd> walk · <kbd>Space</kbd>/<kbd>Z</kbd>/<kbd>W</kbd> jump (hold for higher) · <kbd>Shift</kbd>/<kbd>X</kbd> run, and throw snowballs or fireballs · <kbd>↓</kbd> drop through platforms · <kbd>Esc</kbd> pause · <kbd>M</kbd> sound<br>
+On the map: <kbd>C</kbd>/<kbd>E</kbd> change MPC'er · <kbd>I</kbd> use an item · Controller: stick/D‑pad move · A/B jump · X run &amp; throw · Y items · L/R change MPC'er · + pause<br>
+Up to 5 players: 1 controller (or the keyboard) is 1 player. Every extra controller adds 1 more player — click the next player's button, then press a button on that controller.
+</div>
+<script src="smash1.js"></script>
+<script src="smash2.js"></script>
+<script src="smash3.js"></script>
+<script src="smash4.js"></script>
+<script src="smash5.js"></script>
+<script src="smash6.js"></script>
+<script src="smash7.js"></script>
+<script src="smash8.js"></script>
+<script src="smash9.js"></script>
+<script src="smash10.js"></script>
+<script src="smash11.js"></script>
+<script src="chars.js"></script>
+<script src="levels.js"></script>
+<script src="engine.js"></script>
+</body>
+</html>
