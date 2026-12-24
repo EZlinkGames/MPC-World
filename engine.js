@@ -4,7 +4,12 @@ let mode='title',F=0,keys={},L=null,P=null,cam=0,parts=[],lives=5,node=0,curW=0,
 const SAVE_KEY='mpcWorld.platformer';
 const freshSave=()=>({rescued:ROSTER.filter(r=>r.start).map(r=>r.id),done:[],fish:0,cur:'nono',curs:[],v:2,items:[],houseUsed:{},pending:null});
 let save=(()=>{try{return JSON.parse(localStorage.getItem(SAVE_KEY))}catch(e){return null}})()||freshSave();
-const persist=()=>{try{localStorage.setItem(SAVE_KEY,JSON.stringify(save))}catch(e){}};
+const persist=()=>{try{localStorage.setItem(SAVE_KEY,JSON.stringify(save))}catch(e){}shareLink();};
+// SakuraBox link: every save also shares the current save code
+const LINK_KEY='sakurabox.link.world',HANDOFF_KEY='sakurabox.handoff';let lastLink='',titleMsg='';
+function shareLink(){try{if(typeof makeCode!=='function'||typeof ROSTER==='undefined')return;const code=makeCode();if(code===lastLink)return;lastLink=code;
+ const n=save.rescued.length,lv=(save.done||[]).filter(Boolean).length;
+ localStorage.setItem(LINK_KEY,JSON.stringify({name:`MPC World – ${n}/${ROSTER.length} MPC'ers, ${lv} levels`,code,at:Date.now()}));}catch(e){}}
 if(save.v!==2){save.done=[];save.v=2;} // the levels changed: keep rescued MPC'ers, restart the worlds
 if(!Array.isArray(save.curs))save.curs=[];if(!Array.isArray(save.items))save.items=[];if(!save.houseUsed)save.houseUsed={};
 // powers & items
@@ -103,13 +108,14 @@ updButtons();
 
 // ---------- save codes: copy your progress, paste it back later (or on another computer) ----------
 function codeHash(j){let h=7;for(let k=0;k<j.length;k++)h=(h*31+j.charCodeAt(k))>>>0;return (h%1679616).toString(36).toUpperCase();}
-function makeCode(){const j=JSON.stringify({r:save.rescued,d:save.done.map(x=>x?1:0),f:save.fish,c:save.cur,cs:save.curs,it:save.items,ps:save.pstate||[],l:lives});
+function makeCode(){const j=JSON.stringify({r:save.rescued,d:save.done.map(x=>x?1:0),f:save.fish,c:save.cur,cs:save.curs,it:save.items,ps:save.pstate||[],g:save.gear||[],e:save.equip||[],l:lives});
  return 'MPC-'+btoa(unescape(encodeURIComponent(j))).replace(/=+$/,'')+'-'+codeHash(j);}
 function loadCode(code){try{const m=code.replace(/\s+/g,'').match(/^MPC-([A-Za-z0-9+/]+)-([0-9A-Z]+)$/);if(!m)return false;
  let b=m[1];while(b.length%4)b+='=';const j=decodeURIComponent(escape(atob(b)));if(codeHash(j)!==m[2])return false;const o=JSON.parse(j);if(!Array.isArray(o.r))return false;
  const s=freshSave();s.rescued=o.r.filter(id=>byId(id));ROSTER.filter(r=>r.start).forEach(r=>{if(!s.rescued.includes(r.id))s.rescued.push(r.id);});
  s.done=(o.d||[]).slice(0,LEVELS.length).map(Boolean);s.fish=Math.max(0,o.f|0);s.cur=o.c||'nono';s.curs=Array.isArray(o.cs)?o.cs:[];
  s.items=(Array.isArray(o.it)?o.it:[]).filter(k=>POW[k]).slice(0,10);s.pstate=(Array.isArray(o.ps)?o.ps:[]).map(p=>({power:p&&POW[p.power]?p.power:'',small:!!(p&&p.small)}));
+ s.gear=(Array.isArray(o.g)?o.g:[]).filter(k=>GEAR[k]);s.equip=(Array.isArray(o.e)?o.e:[]).filter(k=>s.gear.includes(k)).slice(0,GEAR_MAX);
  save=s;lives=Math.max(1,(o.l|0)||5);persist();goMap();return true;}catch(e){return false;}}
 {const box=document.createElement('div');box.id='savebox';
  box.innerHTML='<button type="button" id="mkcode">💾 Make save code</button><input id="codein" placeholder="Paste a save code here…" spellcheck="false" autocomplete="off"><button type="button" id="ldcode">📂 Load save code</button><div id="codemsg"></div>';
@@ -120,6 +126,14 @@ function loadCode(code){try{const m=code.replace(/\s+/g,'').match(/^MPC-([A-Za-z
  box.querySelector('#ldcode').onclick=e=>{e.currentTarget.blur();if(!inp.value.trim()){tell('Paste a save code in the box first.');return;}
   if(loadCode(inp.value)){tell(`Loaded! ${save.rescued.length} MPC'ers rescued, ${save.done.filter(Boolean).length} levels cleared.`,1);snd(660,0.08);snd(990,0.12,'square',0.04,0.08);}
   else tell('That save code doesn\'t work. Check that you copied all of it.');};}
+
+// SakuraBox automatic sign-in: a fresh handoff loads that save and skips the title screen
+(function(){let h=null;try{h=JSON.parse(localStorage.getItem(HANDOFF_KEY));}catch(e){h=null;}
+ if(!h||h.game!=='world'||typeof h.at!=='number'||Date.now()-h.at>=120000||Date.now()-h.at<-5000)return;
+ try{localStorage.removeItem(HANDOFF_KEY);}catch(e){}
+ if(typeof h.code==='string'&&loadCode(h.code)){lastLink='';shareLink();}
+ else{mode='title';titleMsg='SakuraBox couldn\'t load your save';}})();
+shareLink();
 
 // ---------- tiles ----------
 const tileAt=(tx,ty)=>{if(tx<0||tx>=L.W)return'#';if(ty<0||ty>=LH)return'.';return L.G[ty][tx];};
@@ -150,7 +164,7 @@ function startLevel(i){L=genLevel(i);L.R=rng(i*31+F);L.bump={};L.fishL=0;L.cp=nu
   return o;});
  L.boss=L.ents.find(e=>e.boss);spawn();mode='level';parts=[];menu=-1;
  if(save.pending){const k=save.pending;PL.forEach(p=>givePow(p,k));save.pending=null;persist();}}
-function newPlayer(slot,x,y){const s=PS(slot);return {slot,x,y,vx:0,vy:0,w:20,h:s.small?SMALL_H:BIG_H,small:!!s.small,face:1,power:s.power||'',star:0,inv:0,jumps:0,coy:0,buf:0,dead:0,balls:0};}
+function newPlayer(slot,x,y){const s=PS(slot);return {slot,x,y,vx:0,vy:0,w:gearHas('tiny')?14:gearHas('giant')?24:20,h:s.small?SMALL_H:BIG_H,small:!!s.small,face:1,power:s.power||'',star:0,shield:gearHas('helmet')?1:0,inv:0,jumps:0,coy:0,buf:0,dead:0,balls:0};}
 function spawn(){const s=L.cp||L.start;PL=SLOTS.filter(sl=>sl.on).map((sl,k)=>newPlayer(sl.i,s[0]+k*18,s[1]));P=PL[0];cam=Math.max(0,P.x-VW*0.4);}
 function alivePL(){return PL.filter(p=>!p.dead);}
 function leader(){const a=alivePL(),g=a.length?a:PL;return g.reduce((m,p)=>p.x>m.x?p:m,g[0]);}
@@ -159,9 +173,10 @@ function syncPlayers(){
  PL=PL.filter(p=>SLOTS[p.slot].on);
  SLOTS.forEach(s=>{if(s.on&&!PL.some(p=>p.slot===s.i)){const ld=PL.length?leader():{x:(L.cp||L.start)[0],y:(L.cp||L.start)[1]};const np=newPlayer(s.i,ld.x,ld.y-40);np.inv=90;PL.push(np);}});
  PL.sort((a,b)=>a.slot-b.slot);P=PL[0];}
-function getFish(){save.fish++;L.fishL++;S.fish();if(save.fish%100===0){lives++;banner('1-UP!');}}
+function getFish(){const n=gearHas('lucky')?2:1;for(let k=0;k<n;k++){save.fish++;if(save.fish%100===0){lives++;banner('1-UP!');}}L.fishL+=n;S.fish();}
 let bannerT=0,bannerTxt='';function banner(t){bannerTxt=t;bannerT=90;}
 function hurt(pl){if(pl.inv>0||pl.dead||L.clear||pl.star>0)return;
+ if(pl.shield>0){pl.shield--;pl.inv=100;S.hurt();shake=4;banner('Your Iglo Helmet blocked the hit!');return;}
  if(pl.power){pl.power='';pl.inv=100;S.hurt();shake=6;keepPS(pl);}           // lose the power, stay normal size
  else if(!pl.small){pl.small=true;pl.h=SMALL_H;pl.inv=100;S.hurt();shake=6;keepPS(pl);for(let i=0;i<8;i++)parts.push({x:pl.x,y:pl.y-12,vx:(Math.random()-.5)*4,vy:-Math.random()*3,life:20,col:'#fff',sz:4});} // shrink by 40%
  else die(pl);}                                                              // hit while small: lose a life
@@ -178,16 +193,16 @@ function updPlayer(pl){
  if(pl.star>0){pl.star--;if(F%3===0)parts.push({x:pl.x+(Math.random()-.5)*20,y:pl.y-Math.random()*30,vx:0,vy:-1,life:18,col:`hsl(${F*12%360},95%,60%)`,sz:4});}
  const pen=pl.power==='peng',ic=ice&&!pen;
  pl.slide=pen&&pl.onGround&&now.d&&Math.abs(pl.vx)>2.2;
- const max=(now.run?5:3.3)+(ab==='fast'?0.6:0)+(pl.star>0?1:0)-(sw&&!pen?1:0)+(sw&&pen?1.5:0)+(pl.slide?1.5:0),acc=pl.onGround?0.42:0.3,dir=pl.slide?0:(now.r?1:0)-(now.l?1:0);
+ const max=(now.run?5:3.3)+(ab==='fast'?0.6:0)+(pl.star>0?1:0)-(sw&&!pen?1:0)+(sw&&pen?1.5:0)+(pl.slide?1.5:0)+gearSpd(),acc=pl.onGround?0.42:0.3,dir=pl.slide?0:(now.r?1:0)-(now.l?1:0);
  if(pl.slide){pl.vx*=0.992;if(F%4===0)parts.push({x:pl.x-pl.face*10,y:pl.y-2,vx:-pl.face,vy:-1,life:14,col:ice?'#e8f6ff':'#d8c7a0',sz:4});}
  else if(dir){pl.vx+=dir*acc*(ic&&pl.onGround?0.45:1);pl.face=dir;}else pl.vx*=pl.onGround?(ic?0.975:0.78):0.96;
  pl.vx=Math.max(-max,Math.min(max,pl.vx));
  const g=sw?0.16:(pl.vy<0&&now.jump?0.38:0.72);pl.vy+=g;pl.vy=Math.min(pl.vy,sw?2.4:11);
- const pr=pl.power==='prop';if(pl.onGround)pl.propUsed=0;const fl=cl?0.8:pr?1.6:1.3;if((ab==='glide'||cl||(pr&&pl.propUsed))&&now.jump&&pl.vy>fl&&!sw)pl.vy=fl;
+ const pr=pl.power==='prop';if(pl.onGround)pl.propUsed=0;const fl=cl?0.8:pr?1.6:1.3;if((ab==='glide'||cl||gearHas('cape')||(pr&&pl.propUsed))&&now.jump&&pl.vy>fl&&!sw)pl.vy=fl;
  pl.coy=pl.onGround?6:pl.coy-1;if(pl.onGround)pl.jumps=0;
  const maxJ=(ab==='dbl'?1:0)+(cl?1:0);
  if(P_('jump'))pl.buf=7;else pl.buf--;
- if(pl.buf>0){if(sw){pl.vy=pen?-5.6:-4.2;pl.buf=0;S.jump();}else if(pl.coy>0){pl.vy=-10.4;pl.coy=0;pl.buf=0;S.jump();}
+ if(pl.buf>0){if(sw){pl.vy=pen?-5.6:-4.2;pl.buf=0;S.jump();}else if(pl.coy>0){pl.vy=-10.4*gearJump();pl.coy=0;pl.buf=0;S.jump();}
   else if(pl.jumps<maxJ){pl.vy=-9.2;pl.jumps++;pl.buf=0;S.jump();for(let i=0;i<6;i++)parts.push({x:pl.x,y:pl.y,vx:(Math.random()-.5)*3,vy:Math.random()*2,life:20,col:'#fff',sz:4});}}
  if(pr&&pl.buf>0&&!sw&&!pl.onGround&&pl.coy<=0&&!pl.propUsed){pl.vy=-13;pl.propUsed=1;pl.buf=0;pl.spin=30;snd(300,0.3,'triangle',0.05);snd(600,0.2,'square',0.03,0.1);}
  if(pl.spin>0)pl.spin--;
@@ -236,7 +251,7 @@ function updLevel(){
    else{const sp=0.7+L.i*0.025;e.vx=e.dir*sp;e.vy+=0.6;collide(e);if(e.hitWall)e.dir*=-1;
     if(e.onGround){const fx=Math.floor((e.x+e.dir*14)/TS),fy=Math.floor(e.y/TS),t=tileAt(fx,fy);if(!solid(t)&&t!=='=')e.dir*=-1;}
     if(e.y>LH*TS+50)e.alive=false;}
-   for(const pl of live){if(!e.alive||pl.dead)continue;if(ov(e,pl)){if(pl.star>0||pl.slide){kill(e);}else if(e.stomp&&pl.vy>0&&pl.y-pl.vy<=e.y-e.h+10){kill(e,'squash');pl.vy=IN[pl.slot].now.jump?-11:-7;pl.jumps=0;}else hurt(pl);}}
+   for(const pl of live){if(!e.alive||pl.dead)continue;if(ov(e,pl)){if(pl.star>0||pl.slide){kill(e);}else if((e.stomp||gearHas('gloves'))&&pl.vy>0&&pl.y-pl.vy<=e.y-e.h+10){kill(e,'squash');if(gearHas('giant')){shake=8;for(const o of L.ents)if(o.alive&&o.enemy&&!o.boss&&o.type!=='flyer'&&Math.abs(o.x-e.x)<150)kill(o);}pl.vy=IN[pl.slot].now.jump?-11:-7;pl.jumps=0;}else hurt(pl);}}
   }
   if(e.boss)updBoss(e);
  }
@@ -358,7 +373,7 @@ function drawLevel(){const th=L.th;c.save();if(shake>0){shake--;c.translate((Mat
   else if(e.boss)drawBoss(e);
   else if(e.enemy)drawEnemy(e);}
  for(const pl of PL){if(pl.inv>0&&F%6<3)continue;
-  const aura=pl.star>0?`hsla(${F*10%360},95%,60%,.55)`:pl.power?POW[pl.power].aura:null,sz=pl.small?SMALL:1;
+  const aura=pl.star>0?`hsla(${F*10%360},95%,60%,.55)`:pl.power?POW[pl.power].aura:null,sz=(pl.small?SMALL:1)*gearSize();
   if(aura){c.fillStyle=aura;c.beginPath();c.arc(pl.x,pl.y-16*sz,23*sz,0,7);c.fill();}
   if(pl.power==='cloud'&&!pl.dead)drawPow(c,'cloud',pl.x,pl.y+2,0.7*sz,true);
   c.save();if(pl.dead){c.translate(pl.x,pl.y-15);c.rotate(pl.dead*0.2);c.translate(-pl.x,-(pl.y-15));}
@@ -583,8 +598,10 @@ let endT=0;function drawEnd(){endT++;drawTitle();c.fillStyle='rgba(255,255,255,.
 
 // ---------- loop ----------
 function loop(){F++;readInput();
- if(mode==='title'){if(P_('n')){if(newConfirm){save=freshSave();persist();newConfirm=0;}else newConfirm=1;}if(P_('ok'))goMap();drawTitle();}
- else if(mode==='map'){updMap();if(mode==='map')drawMap();}
+ if(mode==='title'){if(P_('n')){if(newConfirm){save=freshSave();persist();newConfirm=0;}else newConfirm=1;}if(P_('ok'))goMap();drawTitle();
+  if(titleMsg){c.font='bold 16px "Trebuchet MS"';c.textAlign='center';c.textBaseline='middle';const w=c.measureText(titleMsg).width+34;c.fillStyle='#e8453c';RR(c,VW/2-w/2,VH-66,w,32,16);c.fill();c.fillStyle='#fff';c.fillText(titleMsg,VW/2,VH-50);}}
+ else if(mode==='map'){if(!clubMapInput())updMap();if(mode==='map'){drawMap();drawMapExtra();}else if(mode==='club')drawClub();}
+ else if(mode==='club'){updClub();if(mode==='club')drawClub();else drawMap();}
  else if(mode==='house'){updHouse();if(mode==='house')drawHouse();else drawMap();}
  else if(mode==='level'){updLevel();if(mode==='level')drawLevel();else if(mode==='map')drawMap();}
  else if(mode==='end'){if(P_('ok')&&endT>60)goMap();drawEnd();}
